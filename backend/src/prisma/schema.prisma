@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MediaType {
+  audio
+  video
+  none
+}
+
+enum AudioMode {
+  NORMAL
+  PAGE_SILENCE
+  FORCE_SILENCE
+}
+
+model User {
+  id           String         @id @default(uuid()) @db.Uuid
+  email        String         @unique
+  password_hash String
+  display_name String
+  role         String         @default("user")
+  created_at   DateTime       @default(now())
+
+  progress     UserProgress[]
+  feedback     Feedback[]
+  user_ebooks  UserEbook[]
+
+  @@map("users")
+}
+
+model Ebook {
+  id          String         @id @default(uuid()) @db.Uuid
+  title       String
+  description String
+  cover_url   String
+  created_at  DateTime       @default(now())
+
+  versions    EbookVersion[]
+  progress    UserProgress[]
+  feedback    Feedback[]
+  user_ebooks UserEbook[]
+
+  @@map("ebooks")
+}
+
+model EbookVersion {
+  id            String       @id @default(uuid()) @db.Uuid
+  ebook_id      String       @db.Uuid
+  version_number Int
+  schema_version String
+  json_content  Json
+  created_at    DateTime     @default(now())
+
+  ebook         Ebook        @relation(fields: [ebook_id], references: [id])
+  progress      UserProgress[]
+  feedback      Feedback[]
+
+  @@index([ebook_id, version_number])
+  @@map("ebook_versions")
+}
+
+model UserProgress {
+  id              String     @id @default(uuid()) @db.Uuid
+  user_id         String     @db.Uuid
+  ebook_id        String     @db.Uuid
+  ebook_version_id String    @db.Uuid
+  chapter_id      String
+  page_id         String
+  media_type      MediaType
+  track_id        String?
+  current_second  Float
+  audio_mode      AudioMode
+  volume          Float
+  updated_at      DateTime   @updatedAt
+
+  user            User       @relation(fields: [user_id], references: [id])
+  ebook           Ebook      @relation(fields: [ebook_id], references: [id])
+  ebook_version   EbookVersion @relation(fields: [ebook_version_id], references: [id])
+
+  @@unique([user_id, ebook_id])
+  @@index([ebook_version_id])
+  @@map("user_progress")
+}
+
+model Feedback {
+  id              String      @id @default(uuid()) @db.Uuid
+  user_id         String      @db.Uuid
+  ebook_id        String      @db.Uuid
+  ebook_version_id String     @db.Uuid
+  chapter_id      String
+  page_id         String
+  comment_text    String
+  created_at      DateTime    @default(now())
+
+  user            User        @relation(fields: [user_id], references: [id])
+  ebook           Ebook       @relation(fields: [ebook_id], references: [id])
+  ebook_version   EbookVersion @relation(fields: [ebook_version_id], references: [id])
+
+  @@index([user_id])
+  @@index([ebook_id])
+  @@map("feedback")
+}
+
+model UserEbook {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  ebook_id   String   @db.Uuid
+  created_at DateTime @default(now())
+
+  user       User     @relation(fields: [user_id], references: [id])
+  ebook      Ebook    @relation(fields: [ebook_id], references: [id])
+
+  @@unique([user_id, ebook_id])
+  @@index([ebook_id])
+  @@map("user_ebooks")
+}
